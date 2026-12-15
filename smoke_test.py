@@ -7,6 +7,7 @@ import tempfile
 import traceback
 
 from PySide6.QtCore import qVersion
+from PySide6.QtCore import QEventLoop, QTimer
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
@@ -21,6 +22,8 @@ def run_self_test(window_class) -> int:
     parser.add_argument('--self-test', action='store_true')
     parser.add_argument('--report', required=True)
     parser.add_argument('--screenshots', action='store_true')
+    parser.add_argument('--gallery')
+    parser.add_argument('--query')
     args = parser.parse_args()
     result = {'ok': False, 'qt': qVersion()}
     try:
@@ -76,6 +79,42 @@ def run_self_test(window_class) -> int:
                     raise RuntimeError('UI roundtrip failed after language switch')
                 window.language_button.click()
         result['language_switch_preserves_results'] = True
+        if args.gallery or args.query:
+            if not args.gallery or not args.query:
+                raise RuntimeError('--gallery and --query must be provided together')
+            panel = window.search_panel
+
+            def wait_for_job():
+                loop = QEventLoop()
+                timer = QTimer()
+                timer.setInterval(5)
+                timer.timeout.connect(lambda: loop.quit() if panel.job is None else None)
+                timer.start()
+                loop.exec()
+                timer.stop()
+
+            panel.load_folder(Path(args.gallery))
+            wait_for_job()
+            if panel.index is None:
+                raise RuntimeError('Gallery index failed: ' + panel.status.toolTip())
+            panel.load_query(Path(args.query))
+            result['search'] = {}
+            expected = Path(args.query).name
+            for method in ('cosine', 'euclid', 'quadratic', 'weighted'):
+                panel.method.setCurrentIndex(panel.method.findData(method))
+                panel.retrieve()
+                wait_for_job()
+                if not panel.report or panel.report.hits[0][0].name != expected:
+                    raise RuntimeError(f'{method} did not return the known match first')
+                result['search'][method] = {
+                    'top1': panel.report.hits[0][0].name,
+                    'rank': panel.index.space.rank,
+                    'hits': len(panel.report.hits),
+                }
+            window.tabs.setCurrentIndex(1)
+            window.language_button.click()
+            window.language_button.click()
+            result['search']['language_switch_preserves_results'] = panel.report.hits[0][0].name == expected
         window.close()
         result['ok'] = True
     except Exception:

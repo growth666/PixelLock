@@ -14,6 +14,12 @@ dist/
 image/*
 !image/.gitkeep
 *_cipher.png
+gallery/*
+!gallery/.gitkeep
+my_query.png
+results/
+# Local coursework demo embeds the author's name and student ID.
+search_image.py
 
 # Editor and scratch files
 tempCodeRunnerFile.py

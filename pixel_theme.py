@@ -141,4 +141,14 @@ QComboBox QAbstractItemView { background: #1b2636; selection-background-color: #
 QLabel#statusBar { background: #73dfef; color: #101925; border: 2px solid #b9f7ff; }
 QLabel#statusMeta { color: #b8fa70; }
 QFrame#separator { background: #52647a; min-height: 3px; max-height: 3px; }
+QListWidget#matches { background: #101925; border: 2px solid #52647a; color: #e7eef4; }
+QListWidget#matches::item { border-bottom: 2px solid #2e4057; }
+QListWidget#matches::item:selected { background: #2e4057; border-left: 4px solid #b8fa70; }
+QProgressBar#score { background: #22334b; border: 0; }
+QProgressBar#score::chunk { background: #b8fa70; }
+QProgressBar#negative { background: #22334b; border: 0; }
+QProgressBar#negative::chunk { background: #ff8b8b; }
+QTabWidget::pane { border: 0; }
+QTabBar::tab { background: #1b2636; color: #b0bfd0; border: 2px solid #52647a; padding: 9px 18px; }
+QTabBar::tab:selected { color: #111827; background: #b8fa70; border-color: #e0ffb5; }
 """

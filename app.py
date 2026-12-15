@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QSpinBox,
     QStackedWidget,
+    QTabWidget,
     QVBoxLayout,
     QWidget,
 )
@@ -35,6 +36,7 @@ from crypto_algorithms import (
 
 
 from i18n import TEXT, translate
+from search_panel import SearchPanel
 from pixel_theme import PixelBackdrop, PixelComboBox, PixelSpinBox, pixel_icon, wordmark, PIXEL_STYLESHEET
 
 
@@ -239,8 +241,17 @@ class PixelLockWindow(QMainWindow):
 
         page.addLayout(self._build_header())
         page.addWidget(self._separator())
-        page.addLayout(self._build_workspace(), 1)
-        page.addWidget(self._build_status_bar())
+        self.tabs = QTabWidget()
+        cipher = QWidget()
+        layout = QVBoxLayout(cipher)
+        layout.setContentsMargins(0, 12, 0, 0)
+        layout.addLayout(self._build_workspace(), 1)
+        layout.addWidget(self._build_status_bar())
+        self.tabs.addTab(cipher, '01')
+        self.search_panel = SearchPanel(self.application_directory())
+        self.tabs.addTab(self.search_panel, '02')
+        page.addWidget(self.tabs, 1)
+        self.tabs.currentChanged.connect(self._update_header)
         self.setStyleSheet(STYLESHEET + PIXEL_STYLESHEET)
         self.setWindowIcon(pixel_icon("lock", "#b8fa70"))
         dynamic = {self.file_label, self.dimensions_label, self.status_label,
@@ -249,6 +260,7 @@ class PixelLockWindow(QMainWindow):
         self._text_bindings = [
             (widget, widget.text())
             for widget in self.findChildren(QLabel) + self.findChildren(QPushButton)
+            if not self.search_panel.isAncestorOf(widget)
             if widget not in dynamic and widget.text() in TEXT
         ]
         for button, icon_name in (
@@ -274,11 +286,24 @@ class PixelLockWindow(QMainWindow):
         self.language = "en" if self.language == "zh" else "zh"
         self._apply_language()
 
+    def _update_header(self):
+        if self.tabs.currentIndex() == 1:
+            self.setWindowTitle('像素锁 | 以图搜图' if self.language == 'zh' else 'PIXEL LOCK | Image Search')
+            self.subtitle.setText('图像检索实验室' if self.language == 'zh' else 'IMAGE SEARCH LAB')
+            self.badge.setText('本地检索  //  64 × 64' if self.language == 'zh' else 'LOCAL SEARCH  //  64 × 64')
+        else:
+            self.setWindowTitle(self.text('PIXEL LOCK | Image Cipher Lab'))
+            self.subtitle.setText(self.text('IMAGE CIPHER LAB  /  8-BIT DESKTOP TOOL'))
+            self.badge.setText(self.text('LOCAL MODE  //  256 × 256'))
+
     def _apply_language(self) -> None:
-        self.setWindowTitle(self.text("PIXEL LOCK | Image Cipher Lab"))
         for widget, key in self._text_bindings:
             widget.setText(self.text(key))
         self.language_button.setText("EN / English" if self.language == "zh" else "中 / 中文")
+        self.tabs.setTabText(0, '01   图片加密' if self.language == 'zh' else '01   IMAGE CIPHER')
+        self.tabs.setTabText(1, '02   以图搜图' if self.language == 'zh' else '02   IMAGE SEARCH')
+        self.search_panel.translate(self.language)
+        self._update_header()
         self.language_button.setAccessibleName("Switch to English" if self.language == "zh" else "切换到中文")
         blocked = self.algorithm_combo.blockSignals(True)
         try:
@@ -333,6 +358,7 @@ class PixelLockWindow(QMainWindow):
         title.setObjectName("brand")
         subtitle = QLabel("IMAGE CIPHER LAB  /  8-BIT DESKTOP TOOL")
         subtitle.setObjectName("subtitle")
+        self.subtitle = subtitle
         identity.addWidget(title)
         identity.addWidget(subtitle)
         emblem = QLabel()
@@ -346,6 +372,7 @@ class PixelLockWindow(QMainWindow):
         header.addStretch(1)
         badge = QLabel("LOCAL MODE  //  256 × 256")
         badge.setObjectName("badge")
+        self.badge = badge
         header.addWidget(badge, 0, Qt.AlignmentFlag.AlignVCenter)
         self.language_button = QPushButton("EN / English")
         self.language_button.setObjectName("languageButton")
@@ -799,6 +826,13 @@ class PixelLockWindow(QMainWindow):
         self._set_status("ready")
         self._refresh_error()
         self._update_workflow()
+
+    def closeEvent(self, event) -> None:
+        job = self.search_panel.job
+        if job and job.isRunning():
+            job.requestInterruption()
+            job.wait()
+        super().closeEvent(event)
 
 
 def main() -> int:
